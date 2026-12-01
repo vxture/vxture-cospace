@@ -13,6 +13,8 @@ updates:
     schedule:
       interval: weekly
     ignore:
+      # DS upgrades, including patches, require an explicit owner instruction.
+      - dependency-name: '@vxture/design-system'
       - dependency-name: '@vxture/*'
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
