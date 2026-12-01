@@ -1,5 +1,8 @@
 # CoSpace working agreement
 
+- `@vxture/design-system` is locked to 15.6.1. All upgrades, including patches,
+  require an explicit owner instruction; routine maintenance, dependency updates,
+  and alignment with other products do not authorize an upgrade. See `CLAUDE.md`.
 - Reference product template: `vx-agent-vxtpl`.
 - worker01 runs the platform management services. CoSpace workloads belong on
   worker02 (`vx-worker-02`), with production stack root `/srv/md0/cospace`.
