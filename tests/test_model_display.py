@@ -73,7 +73,7 @@ def test_range_crosses_integrity_blocks_without_loading_full_source(display, mon
     assert response.status_code == 206
     assert response.content == payload[start:end + 1]
     assert response.headers['content-range'] == f'bytes {start}-{end}/{len(payload)}'
-    assert response.headers['cache-control'] == 'no-store'
+    assert response.headers['cache-control'] == 'no-store, no-transform'
     assert response.headers['accept-ranges'] == 'bytes'
     assert len(response.content) == 19
     summary = client.get('/candidates/build-one/api/display').json()

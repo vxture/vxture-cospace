@@ -17,7 +17,10 @@ def test_model_display_and_every_range_use_scene_preview_authorization(secured, 
     assert calls == []
     sign_in(secured)
     assert client.get(paths[0]).status_code == 200
-    assert client.get(paths[1], headers={'Range': 'bytes=0-2'}).status_code == 206
+    response = client.get(paths[1], headers={'Range': 'bytes=0-2'})
+    assert response.status_code == 206
+    assert response.headers['cache-control'] == 'no-store, no-transform'
+    assert response.headers['content-range'] == 'bytes 0-2/10'
     assert client.get(paths[2]).status_code == 200
     assert client.get(paths[3], headers={'Range': 'bytes=0-2'}).status_code == 206
     calls.clear()

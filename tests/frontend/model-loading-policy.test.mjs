@@ -1,6 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {LoadingPolicy, TransferLedger, BASELINE, percentile} from '../../apps/workbench/public/assets/pointcloud-runtime/loading-policy.js';
+import {readMetadata} from '../../apps/workbench/public/assets/pointcloud-runtime/metadata-response.js';
+
+test('point cloud metadata survives a streamed or compressed response from the ingress', async () => {
+  const body = JSON.stringify({points: 471, attributes: ['position', 'rgba']});
+  for (const headers of [{}, {'content-encoding': 'gzip', 'content-length': '36'},
+    {'content-encoding': 'identity', 'content-length': String(body.length)}]) {
+    const bytes = await readMetadata(new Response(body, {headers}));
+    assert.equal(new TextDecoder().decode(bytes), body);
+  }
+});
+
+test('metadata reads reject an oversized stream, a truncated identity response and an empty body', async () => {
+  let cancelled = false;
+  const body = new ReadableStream({
+    pull(controller) { controller.enqueue(new Uint8Array(30 * 1024)); },
+    cancel() { cancelled = true; },
+  });
+  await assert.rejects(readMetadata(new Response(body)), /display_response_budget/);
+  assert.equal(cancelled, true);
+  await assert.rejects(readMetadata(new Response('partial', {headers: {'content-length': '42'}})), /display_response_truncated/);
+  await assert.rejects(readMetadata(new Response(null)), /display_response_truncated/);
+});
 
 test('mature baseline and independent switches preserve final quality', () => {
   for (const strategy of ['baseline', 'task', 'adaptive', 'governance', 'combined', 'unknown']) {
