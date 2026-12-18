@@ -80,6 +80,20 @@ def test_range_crosses_integrity_blocks_without_loading_full_source(display, mon
     assert summary['display']['state'] == 'ready' and 'files' not in summary['display']
 
 
+def test_display_segment_survives_an_ingress_that_drops_range_headers(display):
+    _, key, _, _, payload, client = display
+    url = f'/candidates/build-one/display/{key}/octree.bin'
+    response = client.get(url, params={'bytes': f'0-{len(payload)-1}'})
+    assert response.status_code == 200 and response.content == payload
+    assert response.headers['x-cospace-content-range'] == f'bytes 0-{len(payload)-1}/{len(payload)}'
+    assert response.headers['cache-control'] == 'no-store, no-transform'
+    assert 'content-range' not in response.headers
+    assert client.get(url, params={'bytes': f'0-{len(payload)}'}).status_code == 416
+    assert client.get(url, params={'bytes': f'0-{MAX_RANGE}'}).status_code == 416
+    assert client.get(url + '?bytes=0-7&bytes=1-9').status_code == 400
+    assert client.get(url, params={'bytes': '0-7'}, headers={'Range': 'bytes=0-7'}).status_code == 400
+
+
 def test_computation_uses_original_grid_and_independent_versioned_ranges(display, monkeypatch):
     service, _, visual_dir, model_root, payload, client = display
     path = model_root / 'model.json'

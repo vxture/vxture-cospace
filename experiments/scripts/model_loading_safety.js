@@ -67,7 +67,8 @@ globalThis.cospaceLoadingSafety = async page => {
     });
     let blocked = 0;
     const intercept = route => { blocked++; return route.fulfill({status, body: 'synthetic local fault'}); };
-    await page.route('**/display/**/octree.bin', intercept);
+    const octree = '**/display/**/octree.bin?bytes=*';
+    await page.route(octree, intercept);
     try {
       await page.getByRole('button', {name: '全图', exact: true}).click();
       await page.waitForFunction(() => window.__labErrors.length > 0);
@@ -76,7 +77,7 @@ globalThis.cospaceLoadingSafety = async page => {
       check((await frame.locator('canvas').count() === 0) === access, 'Fault incorrectly cleared or retained canvas');
       results.push({case: 'range status ' + status, passed: true, accessCleared: access, intercepted: blocked});
     } finally {
-      await page.unroute('**/display/**/octree.bin', intercept);
+      await page.unroute(octree, intercept);
     }
     if (![401, 403, 409].includes(status)) {
       await page.evaluate(() => post('retry'));

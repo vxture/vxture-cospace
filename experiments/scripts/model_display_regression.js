@@ -12,7 +12,7 @@ globalThis.cospaceDisplayRegression = async page => {
   const url = origin + '/space?screen=space&preview=1&space=' + model.space_id + '&job=' + model.id;
   const descriptor = '**/candidates/build-display-probe/api/display';
   const objects = '**/candidates/build-display-probe/api/objects';
-  const agentOctree = '**/display/' + agent.id + '/octree.bin';
+  const agentOctree = '**/display/' + agent.id + '/octree.bin?bytes=*';
   const usedAgentRanges = new Map();
   let release, markAgentRequested, markFailure, fail = 0, sourceReads = 0, changeToEmpty = false;
   const hold = new Promise(resolve => { release = resolve; });
@@ -47,7 +47,7 @@ globalThis.cospaceDisplayRegression = async page => {
   const oldSource = '**/candidates/build-display-probe/{views.js,human.ply,agent.npz}';
   await page.route(oldSource, route => { sourceReads++; return route.abort(); });
   await page.route(agentOctree, async route => {
-    const range = route.request().headers().range;
+    const range = new URL(route.request().url()).searchParams.get('bytes');
     usedAgentRanges.set(range, (usedAgentRanges.get(range) || 0) + 1);
     markAgentRequested();
     await hold;
@@ -72,7 +72,7 @@ globalThis.cospaceDisplayRegression = async page => {
     check(initial.pointSizeCss === '2.2' && initial.pointSizeMode === 'fixed', 'Fixed visual points regressed');
     check(model.construction.model_points === fixture.display.point_count, 'Source visual count changed');
     await withTimeout(agentRequested, 'Computation range did not start in the background');
-    check(usedAgentRanges.size === 1 && !usedAgentRanges.has(undefined), 'Computation root was not requested in the background as a bounded range');
+    check(usedAgentRanges.size === 1 && !usedAgentRanges.has(null), 'Computation root was not requested in the background as a bounded range');
     check(!await page.getByText(/正在准备计算表达|正在读取计算表达/).count(), 'Background loading leaked into the UI');
     await toAgent();
     await page.waitForFunction(canvas => document.querySelector(canvas)?.dataset.viewPending === 'true', canvas);
@@ -133,7 +133,7 @@ globalThis.cospaceDisplayRegression = async page => {
     await rendered('human');
     await withTimeout(faultServed, 'No background transport fault was exercised');
     check((await get()).renderedView === 'human', 'Background transport failure displaced the active view');
-    check(!await page.getByText('部分模型数据暂不可读，请重试。', {exact: true}).count(), 'Inactive retry leaked into the UI');
+    check(!await page.getByRole('alert').filter({hasText: /模型.*(?:不可读|无法显示)/}).count(), 'Inactive retry leaked into the UI');
     fail = 0;
     await toAgent();
     await rendered('agent');

@@ -2,6 +2,7 @@
 from fastapi import HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+import re
 import sqlite3
 
 
@@ -68,8 +69,17 @@ def install(app, displays):
             raise HTTPException(409, 'model_display_unavailable') from None
 
     def resource(kind, identity, key, name, request):
+        range_header = request.headers.get('range')
+        query_ranges = request.query_params.getlist('bytes')
+        if query_ranges:
+            # A query segment is an ordinary 200 response, even when it covers the file.
+            if (name not in ('hierarchy.bin', 'octree.bin') or range_header is not None or
+                    len(request.query_params.multi_items()) != 1 or
+                    not re.fullmatch(r'[0-9]{1,16}-[0-9]{1,16}', query_ranges[0])):
+                raise HTTPException(400, 'display_range_invalid')
+            range_header = 'bytes=' + query_ranges[0]
         try:
-            raw, start, end, size, checksum = displays.resource(kind, identity, key, name, request.headers.get('range'))
+            raw, start, end, size, checksum = displays.resource(kind, identity, key, name, range_header)
         except ValueError as exc:
             if str(exc) == 'display_integrity_changed':
                 raise HTTPException(502, 'display_block_unavailable') from None
@@ -92,10 +102,14 @@ def install(app, displays):
         headers = {'Cache-Control': 'no-store, no-transform', 'Accept-Ranges': 'bytes', 'ETag': f'"{checksum}"',
                    'X-CoSpace-Content-SHA256': checksum, 'Content-Encoding': 'identity',
                    'Content-Length': str(len(raw))}
-        ranged = bool(request.headers.get('range'))
-        if ranged:
+        if query_ranges and (start, end) != tuple(map(int, query_ranges[0].split('-'))):
+            raise HTTPException(416, 'display_range_invalid')
+        if query_ranges:
+            headers['X-CoSpace-Content-Range'] = f'bytes {start}-{end}/{size}'
+        elif range_header:
             headers['Content-Range'] = f'bytes {start}-{end}/{size}'
-        return Response(b'' if request.method == 'HEAD' else raw, status_code=206 if ranged else 200, headers=headers,
+        return Response(b'' if request.method == 'HEAD' else raw,
+                        status_code=206 if range_header and not query_ranges else 200, headers=headers,
                         media_type='application/json' if name == 'metadata.json' else 'application/octet-stream')
 
     @app.get('/candidates/{identity}/api/display')

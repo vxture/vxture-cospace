@@ -38,9 +38,11 @@ def test_range_does_not_outlive_revoked_session(secured, monkeypatch):
     sign_in(secured)
     path = '/candidates/build-one/display/' + 'a' * 64 + '/octree.bin'
     assert client.get(path, headers={'Range': 'bytes=0-1'}).status_code == 206
+    assert client.get(path, params={'bytes': '0-1'}).status_code == 200
     assert notify_logout(client, accounts).status_code == 200
     assert client.get(path, headers={'Range': 'bytes=0-1'}).status_code == 401
-    assert len(calls) == 1
+    assert client.get(path, params={'bytes': '0-1'}).status_code == 401
+    assert len(calls) == 2
 
 
 def test_exact_queries_require_scene_access_and_recheck_revocation(secured, monkeypatch):

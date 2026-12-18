@@ -50,17 +50,25 @@ import {readMetadata} from './metadata-response.js';
     try {
       const callerSignal = init.signal || (input instanceof Request ? input.signal : null);
       const signal = callerSignal ? AbortSignal.any([controller.signal, callerSignal]) : controller.signal;
-      const response = await nativeFetch(input, {...init, signal, credentials: 'same-origin', cache: 'no-store',
+      const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+      const range = headers.get('range');
+      const requestedRange = /^bytes=(\d+)-(\d+)$/.exec(range || '');
+      if (range && !requestedRange) throw new Error('display_range_invalid');
+      // The public ingress can strip Range or rewrite 206 for octree files.
+      if (requestedRange) {
+        url.searchParams.set('bytes', `${requestedRange[1]}-${requestedRange[2]}`);
+        headers.delete('range');
+        headers.delete('content-type');
+      }
+      const response = await nativeFetch(url, {...init, headers, signal, credentials: 'same-origin', cache: 'no-store',
         priority: key === requested ? 'high' : 'low'});
       const ttfb = performance.now() - started;
       if ([401, 403, 409].includes(response.status)) {
         fail('当前模型的访问或版本状态已变化，请重新打开。', true);
         throw new Error('display_access_changed');
       }
-      const range = new Headers(init.headers || (input instanceof Request ? input.headers : undefined)).get('range');
-      const requestedRange = /^bytes=(\d+)-(\d+)$/.exec(range || '');
-      const returned = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') || '');
-      const validRange = requestedRange && returned && response.status === 206 &&
+      const returned = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers.get('x-cospace-content-range') || '');
+      const validRange = requestedRange && returned && response.status === 200 &&
         Number(returned[1]) === Number(requestedRange[1]) && Number(returned[2]) === Number(requestedRange[2]) &&
         Number(returned[2]) < Number(returned[3]) && Number(returned[2]) - Number(returned[1]) < 16 * 1024 * 1024;
       if (!response.ok || (range ? !validRange : response.status !== 200 || !url.pathname.endsWith('/metadata.json'))) {
@@ -83,7 +91,7 @@ import {readMetadata} from './metadata-response.js';
       }
       return new Response(raw, {status: response.status, statusText: response.statusText, headers: response.headers});
     } catch (error) {
-      if (error.name !== 'AbortError' && !fatal && !disposed) failLayer(key, '部分模型数据暂不可读，请重试。');
+      if (error.name !== 'AbortError' && !fatal && !disposed) failLayer(key, firstFrame ? '部分模型数据暂不可读。' : '模型暂时无法显示。');
       throw error;
     } finally {
       controllers.delete(controller);
