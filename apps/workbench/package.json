@@ -33,7 +33,8 @@
   "pnpm": {
     "overrides": {
       "@vxture/design-ui": "file:vendor/vxture-design-ui-12.5.1.tgz",
-      "@vxture/design-tokens": "file:vendor/vxture-design-tokens-4.1.0.tgz"
+      "@vxture/design-tokens": "file:vendor/vxture-design-tokens-4.1.0.tgz",
+      "dompurify": "3.5.0"
     }
   },
   "devDependencies": {

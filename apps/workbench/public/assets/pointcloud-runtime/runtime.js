@@ -1,5 +1,6 @@
 /* Potree runs in its own realm. No platform Three objects or authentication state cross this bridge. */
 import {LoadingPolicy, TransferLedger, BASELINE, percentile} from './loading-policy.js';
+import {readMetadata} from './metadata-response.js';
 (() => {
   'use strict';
   const channel = 'cospace.pointcloud/1';
@@ -67,13 +68,9 @@ import {LoadingPolicy, TransferLedger, BASELINE, percentile} from './loading-pol
         throw new Error('display_read_failed');
       }
       // Keep cancellation attached through the body, not just until headers arrive.
-      const expected = range ? Number(returned[2]) - Number(returned[1]) + 1 : Number(response.headers.get('content-length'));
-      if (!Number.isSafeInteger(expected) || expected <= 0 || expected > (range ? 16 * 1024 * 1024 : 50 * 1024)) {
-        await response.body?.cancel(); throw new Error('display_response_budget');
-      }
-      const raw = await response.arrayBuffer();
+      const raw = range ? await response.arrayBuffer() : await readMetadata(response);
       if (signal.aborted || fatal || disposed) throw new DOMException('Aborted', 'AbortError');
-      if (raw.byteLength !== expected) throw new Error('display_response_truncated');
+      if (range && raw.byteLength !== Number(returned[2]) - Number(returned[1]) + 1) throw new Error('display_response_truncated');
       requests++;
       transferred += raw.byteLength;
       item.requests++; item.bytes += raw.byteLength;

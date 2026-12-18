@@ -57,7 +57,9 @@ def create_auth_app(rp, workbench=Path('apps/workbench/dist'), business=None, ac
         # Callback material stays private; the app document must retain a same-origin
         # source so browser POSTs can pass the explicit Origin/CSRF checks.
         referrer = 'no-referrer' if request.url.path.startswith('/auth/') else 'same-origin'
-        if not request.url.path.startswith('/assets/') or response.status_code not in (200, 206, 304):
+        cache_control = response.headers.get('Cache-Control')
+        if cache_control != 'no-store, no-transform' and (
+                not request.url.path.startswith('/assets/') or response.status_code not in (200, 206, 304)):
             response.headers['Cache-Control'] = 'no-store'
         response.headers.update({'Referrer-Policy': referrer,
                                  'X-Content-Type-Options': 'nosniff'})

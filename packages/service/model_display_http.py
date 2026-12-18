@@ -89,7 +89,7 @@ def install(app, displays):
             raise HTTPException(502, 'display_block_unavailable') from None
         except (LookupError, TypeError, AttributeError):
             raise HTTPException(409, 'model_display_unavailable') from None
-        headers = {'Cache-Control': 'no-store', 'Accept-Ranges': 'bytes', 'ETag': f'"{checksum}"',
+        headers = {'Cache-Control': 'no-store, no-transform', 'Accept-Ranges': 'bytes', 'ETag': f'"{checksum}"',
                    'X-CoSpace-Content-SHA256': checksum, 'Content-Encoding': 'identity',
                    'Content-Length': str(len(raw))}
         ranged = bool(request.headers.get('range'))

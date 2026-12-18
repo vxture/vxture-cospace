@@ -183,7 +183,7 @@ def create_app(root,jobs=None,update_evidence=None,registration_sources=None,sou
                         'reason':state.get('retirement_reason')},status_code=409,headers={'Cache-Control':'no-store'})
                 return JSONResponse({'detail':code},status_code=404 if code=='publication_not_found' else 409,headers={'Cache-Control':'no-store'})
         response=await call_next(request)
-        if release_path or request.url.path.startswith('/api/'):
+        if (release_path or request.url.path.startswith('/api/')) and response.headers.get('Cache-Control') != 'no-store, no-transform':
             response.headers['Cache-Control']='no-store'
         return response
     registration=PreviewRegistration(jobs.inputs,registration_sources or {}) if jobs and jobs.inputs else None

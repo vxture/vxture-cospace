@@ -59,7 +59,7 @@ export function ModelDisplayCanvas({data,view,geometry,markers,selected,select,a
    }
   }
   addEventListener('message',receive);
-  if(frame.current)frame.current.src=`/assets/pointcloud-runtime/index.html?attempt=${attempt}`;
+  if(frame.current)frame.current.src=`/assets/pointcloud-runtime/index.html?v=2&attempt=${attempt}`;
   return()=>{removeEventListener('message',receive);initialized.current=false;api.current=null;frame.current?.removeAttribute('src');};
  },[attempt,api]);
  const state=display?.state;
