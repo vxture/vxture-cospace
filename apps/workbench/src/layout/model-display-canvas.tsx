@@ -9,7 +9,7 @@ export function ModelDisplayCanvas({data,view,geometry,markers,selected,select,a
  const frame=useRef<HTMLIFrameElement>(null),host=useRef<HTMLDivElement>(null),session=useRef(crypto.randomUUID()),initialized=useRef(false),runtimeReady=useRef(false),activeDisplay=useRef('');
  const labels=useRef(new Map<string,HTMLButtonElement>()),latest=useRef({data,view,geometry,markers,select,onPick,onAccessLost,engineering,dual,onReady,onFirstFrame,onView,focus});latest.current={data,view,geometry,markers,select,onPick,onAccessLost,engineering,dual,onReady,onFirstFrame,onView,focus};
  const [status,setStatus]=useState('正在打开空间…'),[error,setError]=useState(''),[attempt,setAttempt]=useState(0);
- const [viewFault,setViewFault]=useState('');
+ const [viewFault,setViewFault]=useState(''),[hasFrame,setHasFrame]=useState(false);
  const display=data?.display;
  function post(type:string,values:Record<string,unknown>={}){frame.current?.contentWindow?.postMessage({channel,session:session.current,type,...values},location.origin);}
  function init(){
@@ -28,7 +28,7 @@ export function ModelDisplayCanvas({data,view,geometry,markers,selected,select,a
   if(display?.state==='ready'&&runtimeReady.current&&!initialized.current&&!activeDisplay.current)init();
  },[display?.id,display?.state]);
  useEffect(()=>{
-  initialized.current=false;runtimeReady.current=false;activeDisplay.current='';session.current=crypto.randomUUID();setError('');setViewFault('');setStatus('正在加载当前视野…');
+  initialized.current=false;runtimeReady.current=false;activeDisplay.current='';session.current=crypto.randomUUID();setError('');setViewFault('');setHasFrame(false);setStatus('正在加载当前视野…');
   function receive(event:MessageEvent){
    if(event.origin!==location.origin||event.source!==frame.current?.contentWindow||event.data?.channel!==channel)return;
    const message=event.data;
@@ -39,7 +39,7 @@ export function ModelDisplayCanvas({data,view,geometry,markers,selected,select,a
     if(latest.current.dual)post('agent-descriptor',{config:latest.current.data?.agentDisplay});
     api.current={reset:()=>post('reset'),focus:(point:XYZ)=>post('focus',{point})};latest.current.onReady?.();
    }
-   if(message.type==='first-frame'){setStatus('概览已显示 · 正在细化当前视野');latest.current.onFirstFrame?.();if(host.current){host.current.dataset.firstModelMs=String(performance.now());host.current.dataset.firstModelBytes=String(message.transferred);}}
+   if(message.type==='first-frame'){setHasFrame(true);setStatus('概览已显示 · 正在细化当前视野');latest.current.onFirstFrame?.();if(host.current){host.current.dataset.firstModelMs=String(performance.now());host.current.dataset.firstModelBytes=String(message.transferred);}}
    if(message.type==='frame'){
     if(message.view==='human'||message.view==='agent')latest.current.onView?.(message.view);
     const current=latest.current;
@@ -59,15 +59,15 @@ export function ModelDisplayCanvas({data,view,geometry,markers,selected,select,a
    }
   }
   addEventListener('message',receive);
-  if(frame.current)frame.current.src=`/assets/pointcloud-runtime/index.html?v=2&attempt=${attempt}`;
+  if(frame.current)frame.current.src=`/assets/pointcloud-runtime/index.html?v=3&attempt=${attempt}`;
   return()=>{removeEventListener('message',receive);initialized.current=false;api.current=null;frame.current?.removeAttribute('src');};
  },[attempt,api]);
  const state=display?.state;
  return <div ref={host} className="absolute inset-0 real-space-canvas" data-provider="potree/1.8.2" data-display-id={display?.id||''}>
   <iframe ref={frame} title="空间模型渐进画布" className="absolute inset-0 h-full w-full border-0"/>
   <div className="absolute inset-0 pointer-events-none" aria-label="空间对象锚点">{markers&&data?.objects.map(object=><button key={object.object_id} hidden ref={node=>{if(node)labels.current.set(object.object_id,node);else labels.current.delete(object.object_id);}} className="real-object-marker pointer-events-auto" data-selected={selected===object.object_id} data-purpose={engineering?object.properties.purpose:undefined} aria-label={`查看对象 ${object.properties.name||object.object_id}`} onClick={()=>select(object.object_id)}><span className="real-object-dot"/><span className="real-object-name">{object.properties.name||object.object_id}</span></button>)}</div>
-  {state==='ready'&&<span role="status" className="real-render-status text-label-small text-muted-foreground">{status}</span>}
-  {viewFault&&<div role="alert" className="absolute left-lg bottom-xl z-30 text-label-small">{viewFault}<Button variant="ghost" size="sm" onClick={()=>post('retry')}>重试</Button></div>}
+  {state==='ready'&&!error&&(!viewFault||hasFrame)&&<span role="status" className="real-render-status text-label-small text-muted-foreground">{status}</span>}
+  {viewFault&&!error&&<div role="alert" className="real-render-alert" data-has-frame={hasFrame}><p>{viewFault}</p><Button variant="outline" size="sm" onClick={()=>post('retry')}>重试</Button></div>}
   {state&&state!=='ready'&&<div className="real-space-message" role={state==='preparing'?'status':'alert'}><p>{state==='preparing'?'正在准备渐进显示数据…':state==='failed'?'显示数据生成失败，请联系管理员重建显示派生。':'此模型尚未准备渐进显示数据。'}</p></div>}
   {error&&<div className="real-space-message" role="alert"><p>{error}</p><Button variant="outline" size="sm" onClick={()=>{setError('');if(initialized.current)post('retry');else setAttempt(n=>n+1);}}>重试显示</Button></div>}
  </div>;
